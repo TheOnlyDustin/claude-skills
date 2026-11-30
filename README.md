@@ -15,7 +15,7 @@ More skills will be added over time. Watch or star the repo to see new ones.
 | Skill | What it does | Needs |
 |---|---|---|
 | [pimp-my-plan](skills/pimp-my-plan/) | Reviews an implementation plan phase by phase and writes down exactly which skill, subagent, MCP tool, or CLI to use at each step, so the agent that builds it never has to guess. | Claude Code, [AgentKit](https://agentkit.best) (`ak` CLI, `ak-plan`, `ak-cook`) |
-| [zoom-gather-analytics](skills/zoom-gather-analytics/) | On a Zoom call where a client has granted Remote Control, drives the client's own browser to export their analytics (CRM, LinkedIn, Facebook, Instagram, TikTok, Google Business Profile, Search Console, GA4, newsletter) and uploads each file to your upload survey. | [Claude in Chrome](https://claude.com/chrome), Zoom web client, an upload survey of your own |
+| [zoom-gather-analytics](skills/zoom-gather-analytics/) | On a Zoom call where a client has granted Remote Control, drives the client's own browser to export their analytics (CRM, LinkedIn, Facebook, Instagram, TikTok, Google Business Profile, Search Console, GA4, newsletter) and delivers each file to your upload form, or by email from the client's own email to your address. | [Claude in Chrome](https://claude.com/chrome), Zoom web client, an upload form or an email address of your own |
 
 Each skill's folder has its own README with the full details: purpose, how it works,
 setup, usage, and safety rules.
@@ -52,7 +52,7 @@ also sync to Claude Code on the computers you sign in from.
 
 Skills are plain Markdown. Open `SKILL.md`, change what doesn't fit how you work, and
 reinstall. A skill's README lists anything you must set before first use, such as the
-survey link in `zoom-gather-analytics`.
+form link or delivery email in `zoom-gather-analytics`.
 
 ## Contributing
 
