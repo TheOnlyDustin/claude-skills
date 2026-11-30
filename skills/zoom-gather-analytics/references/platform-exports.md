@@ -1,7 +1,7 @@
 # Platform exports on the client's computer
 
-Each survey slide prints the client-facing recipe. These notes add what helps when you
-drive it remotely. Menus move over time, so trust the screen over these notes. Default
+In form delivery, each survey slide prints the client-facing recipe. These notes add what
+helps when you drive it remotely, and are the recipe in email delivery. Menus move over time, so trust the screen over these notes. Default
 period: last 12 months, unless the host set another.
 
 ## Shared routines
@@ -11,12 +11,13 @@ show a download icon or bubble near the client's address bar. `zoom` to read the
 name and note it, because names repeat (`data-export.csv`, `data-export (1).csv`). If a
 "Save as" dialog appears, save to Downloads with the suggested name.
 
-**Uploading on the survey slide.** Click the slide's upload area. The client's own OS
+**Picking a file (survey upload or email attachment).** Click the slide's upload area,
+or the email's attach button. The client's own OS
 file dialog opens on their screen (Finder on macOS, File Explorer on Windows). Click
 **Downloads** in its sidebar, switch to list view if needed, and sort by date modified so
 the newest files are on top. Click the file you noted, `zoom` to confirm the name, then
 click Open. Repeat once per file rather than multi-selecting. Confirm each name appears
-under the field. If the dialog opens somewhere unexpected or won't respond, press Escape
+under the field, or as an attachment in the email. If the dialog opens somewhere unexpected or won't respond, press Escape
 once, screenshot, and tell the host.
 
 **Fallback when there is no export button.** Several slides accept screenshots or PDFs.
@@ -34,7 +35,8 @@ opportunities or pipeline CSV, with stage and value; (3) an appointment report e
 a PDF if there is none. In GoHighLevel, select contacts with the header checkbox, choose
 select all, then use the Export action in the bulk-action bar. Zoom first, because Delete
 sits beside it. Some CRMs (HubSpot among them) email the export instead of downloading it.
-Tell the host rather than opening the client's email.
+Tell the host rather than opening the client's email. Email delivery doesn't change
+this: never look through the client's inbox for an export.
 
 **LinkedIn – personal profile.** Me, then Analytics (or "Post impressions"). Set the date
 range, then Export (XLSX). If Export isn't offered, save PDFs that show the profile name,
