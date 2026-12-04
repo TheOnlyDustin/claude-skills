@@ -48,7 +48,8 @@ The helper does all the Chrome and doc work. You only call it and relay its coun
 Setup chooses which Chrome profiles are managed and writes `~/.daily-chrome-tabs/profiles.json`. Run it by following
 [references/setup-interview.md](references/setup-interview.md) when:
 
-- `$ARGUMENTS` contains `--setup`. Run setup first, before Preflight. Afterwards ask with AskUserQuestion:
+- the command was typed with `--setup` (its arguments: `$ARGUMENTS`). Run setup first, before Preflight.
+  Afterwards ask with AskUserQuestion:
   - **Done for now (Recommended)**: stop here.
   - **Reopen saved links now**: continue with Preflight.
 - Preflight step 2 finds no `profiles.json`, or the user picks **Run setup now** there.

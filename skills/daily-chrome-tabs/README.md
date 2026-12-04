@@ -62,9 +62,9 @@ The skills only run when you type them (`disable-model-invocation`). Claude neve
 `/daily-set-up --setup` writes `profiles.json` for you. It reads Chrome's profile list (Local State) and shows every
 profile with its name, its signed-in email and whether it is managed now. Then it asks:
 
-1. **How many** profiles to manage. If you name more than Chrome has signed in, it says so: sign the missing profile
-   in and rerun, or continue with the signed-in ones.
-2. **Which** ones (skipped when you manage all signed-in profiles).
+1. **How many** profiles to manage: all signed-in ones, the current list, "pick some", or a number. If you name more
+   than Chrome has signed in, it says so: sign the missing profile in and rerun, or continue with the signed-in ones.
+2. **Which** ones (skipped when you manage all signed-in profiles or keep the current list).
 3. **In what order**. Break-down and set-up process profiles in this order.
 4. **Confirm**, then it saves.
 

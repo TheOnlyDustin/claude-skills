@@ -7,7 +7,7 @@ Writes `morning-ritual.md` so the daily brief never misses a channel. Schema:
 
 | Situation | What to do |
 |---|---|
-| `$ARGUMENTS` contains `--setup` | Run setup (update mode if the file exists), then ask "Run the brief now?" |
+| The command was typed with `--setup` | Run setup (update mode if the file exists), then ask "Run the brief now?" |
 | No `morning-ritual.md` at the git root or in the main worktree | Say "No morning-ritual.md yet, running setup first", run setup, then run the brief. |
 | File exists but its front matter does not parse, or `project_name` is empty | Say why, run setup in update mode, then run the brief. |
 | Not a git repo | Setup still works. The file goes in the current directory; skip the `.gitignore` step and say so. |
