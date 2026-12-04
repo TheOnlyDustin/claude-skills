@@ -33,30 +33,38 @@ helper" says.
      is identified. Sign in to Chrome in each profile, then rerun `/daily-set-up --setup`.
 3. Show a table of `chrome_profiles`, in the order given: name, email (or "not signed in"), and "managed, #<order>"
    or "not managed".
-4. **Count.** Ask "How many Chrome profiles do you want /daily-break-down to manage each night?" Options:
-   - the `signed_in` count, labelled "<N> (all signed-in profiles)" (Recommended);
-   - the `registry_count`, when it is set and differs: "<N> (the current list)";
-   - "Other" covers any other number.
+4. **Count.** Ask "How many Chrome profiles do you want /daily-break-down to manage each night?" Always offer
+   these options, in this order, and no others:
+   - **All <signed_in> signed-in profiles** (Recommended when `registry_count` is not set);
+   - **Keep the current <registry_count>**, only when `registry_count` is set and differs from `signed_in`
+     (Recommended then);
+   - **Pick some of them**: go to step 5 with no fixed count;
+   - "Other": the user types a number.
 
-   Re-ask when the answer is not a whole number of at least 1. When the answer is above `signed_in`, explain that
+   Re-ask when a typed answer is not a whole number of at least 1. When it is above `signed_in`, explain that
    only signed-in profiles can be managed (Chrome shows `signed_in` of them, plus `not_signed_in` that are not signed
    in), then ask:
    - **Continue with the <signed_in> signed-in profiles**: the count becomes `signed_in`.
    - **Stop: I'll sign in and rerun --setup**: stop here; nothing is written.
 5. **Which.** Only signed-in profiles are offered.
    - When the count equals `signed_in`, all of them are selected. Skip to step 6.
-   - Otherwise ask "Which <count> profiles should be managed?" with `multiSelect: true`. Each option's label is the
-     email; its description is the name and "managed now" or "not managed now". Put at most 4 profiles in each
-     question and up to 4 questions in the call (part 1 of 3, part 2 of 3…); more than 16 profiles continue in
-     another call. Combine every answer.
-   - When the number selected differs from the count, say both numbers ("you chose 2, but said 3") and ask again.
+   - **Keep the current <registry_count>**: the currently managed profiles are selected. Skip to step 6.
+   - Otherwise ask "Which profiles should be managed?" (with a count: "Which <count> profiles…") with
+     `multiSelect: true`. Each option's label is the email; its description is the name and "managed now" or
+     "not managed now". Put at most 4 profiles in each question and up to 4 questions in the call (part 1 of 3,
+     part 2 of 3…); more than 16 profiles continue in another call.
+   - Combine every answer into one list without repeats. Text typed through "Other" counts only when it is exactly
+     one of the offered emails (ignoring case); otherwise say it matched no profile and ask again. Never guess which
+     profile free text means.
+   - Ask again when nothing is selected, or when a count was given and the number selected differs from it; say
+     both numbers ("you chose 2, but said 3").
 6. **Order.** The selected profiles, in `chrome_profiles` order (currently managed ones first, in their current order),
    are the default order: it is the order break-down and set-up process them. Show it as a numbered list. With one
    profile, skip this step. Otherwise ask:
    - **Keep this order (Recommended)**
    - **Change the order**: ask "Which profile goes first?", then "Which goes next?", until one remains; it goes
-     last. With 4 or fewer remaining, offer each as an option. With more, show the remaining ones as a numbered list, offer the first 3 as options, and take any
-     other through "Other" (a number from the list).
+     last. With 4 or fewer remaining, offer each as an option. With more, show the remaining ones as a numbered
+     list, offer the first 3 as options, and take any other through "Other" (a number from the list).
 7. **Confirm.** Show the final numbered list (name and email), then the recommended Chrome settings in one line each:
    - in each profile, Settings → On startup → **Continue where you left off**;
    - in the "Who's using Chrome?" window (Profiles menu → Manage profiles), untick **Show on startup**.
