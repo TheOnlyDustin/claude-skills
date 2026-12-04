@@ -65,6 +65,11 @@ Zip the skill folder, so the zip holds the folder itself rather than only its co
 cd claude-skills/skills && zip -r zoom-gather-analytics.zip zoom-gather-analytics
 ```
 
+`zoom-gather-analytics` is also published as `zoom-gather-analytics.zip` on the
+[Releases](https://github.com/TheOnlyDustin/claude-skills/releases) page. Before uploading, unzip it and set
+`FORM_LINK` or `DELIVERY_EMAIL` in its `SKILL.md` (see [its README](skills/zoom-gather-analytics/)), then zip the
+folder again.
+
 Then upload it in **Settings → Capabilities → Skills**. Skills uploaded to your account
 also sync to Claude Code on the computers you sign in from. (Not for `daily-chrome-tabs`:
 it must be installed with its `install.sh` on the Mac that runs Chrome.)

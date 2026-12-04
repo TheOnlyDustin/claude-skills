@@ -252,7 +252,8 @@ account to `DELIVERY_EMAIL`, and nowhere else.
    iCloud Mail Drop), do not accept: that shares a file, which needs the host's go-ahead.
    Remove that attachment and tell the host. If the files exceed the email's size limit
    (about 20 to 25 MB on most providers), split them across several messages to the same
-   address, each one checked as in steps 5 to 9.
+   address. For each extra message, ask the client for another new blank message as in
+   steps 3 and 4, then check and send it as in steps 5 to 9.
 9. **Confirm, then send.** Post the From account, the To address, the subject and the
    attachment list to the host and ask them to confirm. Click Send only after the host's
    yes. Screenshot the "Message sent" notice or the message in the Sent folder, and tell
@@ -264,7 +265,8 @@ account to `DELIVERY_EMAIL`, and nowhere else.
 
 Use this whenever the client has to act on their own screen: a login page, an account
 picker you can't identify, a 2FA prompt, the newsletter or referral software sign-in,
-blank details on slide 1, or opening their email for email delivery. For platforms, try first; hand off only when you hit the wall.
+blank details on slide 1, or opening their email for email delivery. For platforms, try
+first; hand off only when you hit the wall.
 
 1. Tell the host, in one line, what the client needs to do, phrased so the host can read
    it aloud.
