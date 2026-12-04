@@ -65,5 +65,5 @@ Helper and data: $DATA
 Next:
   1. Start a new Claude Code session and run /daily-set-up --setup to choose your Chrome profiles.
   2. Type /daily-break-down at night and /daily-set-up in the morning.
-  3. On the first run, approve macOS's prompt to let your terminal (or Claude) control Google Chrome.
+  3. On the first break-down, approve macOS's prompt to let your terminal (or Claude) control Google Chrome.
 MSG

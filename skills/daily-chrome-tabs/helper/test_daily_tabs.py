@@ -289,11 +289,11 @@ class DocTests(Base):
         with open(self.doc_path, "w") as f:
             f.write(text)
         bad_line = text.split("\n").index("this is not a link line") + 1
-        before = open(self.doc_path, "rb").read()
+        before = self.doc_text()
         for cmd in (["doc-begin"], ["doc-status"], ["doc-finish"], ["doc-clear"]):
             out = self.cli(*cmd, code=1)
             self.assertIn("line %d" % bad_line, out["error"])
-        self.assertEqual(open(self.doc_path, "rb").read(), before)
+        self.assertEqual(self.doc_text(), before)
 
     def test_unknown_profile_section_and_low_next_id_refused(self):
         d = dt.Doc([A, B, C])
@@ -1016,6 +1016,21 @@ class SetupTests(Base):
         self.assertEqual(self.cli("setup-scan")["doc_state"], "empty")
         self.cli("doc-begin")
         self.assertEqual(self.cli("setup-scan")["doc_state"], "capturing")
+
+    def test_unreadable_local_state_is_a_clean_refusal(self):
+        with open(self.local_state, "w") as f:
+            f.write("{truncated")
+        for cmd in ("setup-scan", "profiles"):
+            self.assertIn("Local State could not be read", self.cli(cmd, code=1)["error"])
+        os.unlink(self.local_state)
+        for cmd in ("setup-scan", "profiles"):
+            self.assertIn("Local State not found", self.cli(cmd, code=1)["error"])
+
+    def test_write_creates_data_folder_private(self):
+        shutil.rmtree(self.tool)
+        out = self.cli("setup-write", "--profile", A)
+        self.assertIsNone(out["backup"])
+        self.assertEqual(stat.S_IMODE(os.stat(self.tool).st_mode), 0o700)
 
     def test_missing_registry_refusal_names_setup(self):
         os.unlink(self.profiles_path)

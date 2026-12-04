@@ -281,6 +281,7 @@ class Ctx:
 
     # lock
     def lock(self):
+        ensure_dir(self.tool_dir)
         ensure_dir(self.state_dir)
         fd = os.open(self.lock_path, os.O_RDWR | os.O_CREAT, 0o600)
         try:
@@ -497,6 +498,18 @@ def find_url(snap, needle):
     return [(w["id"], t["id"]) for w in snap if w["mode"] == "normal" for t in w["tabs"] if needle in t["url"]]
 
 
+def read_info_cache(ctx):
+    """Chrome's Local State profile cache; a clean refusal when it is missing or unreadable."""
+    try:
+        with open(ctx.local_state, encoding="utf-8") as f:
+            cache = json.load(f).get("profile", {}).get("info_cache", {})
+    except FileNotFoundError:
+        raise Refusal("Chrome's Local State not found; open Chrome once, then retry")
+    except (ValueError, AttributeError):
+        raise Refusal("Chrome's Local State could not be read; quit and reopen Chrome, then retry")
+    return cache if isinstance(cache, dict) else {}
+
+
 def folder_key(pdir):
     return (0, 0) if pdir == "Default" else (1, int(pdir.split(" ")[1]))
 
@@ -505,13 +518,10 @@ def chrome_profiles(ctx):
     """Profile folders in Chrome's Local State that exist on disk, by folder: [{profile_dir, name, email}].
 
     email is the signed-in account, or None. name is user-chosen text, trimmed and scrubbed."""
-    if not os.path.exists(ctx.local_state):
-        raise Refusal("Chrome's Local State not found; open Chrome once, then retry")
-    with open(ctx.local_state, encoding="utf-8") as f:
-        cache = json.load(f).get("profile", {}).get("info_cache", {})
+    cache = read_info_cache(ctx)
     base = os.path.dirname(ctx.local_state)
     rows = []
-    for pdir, info in cache.items() if isinstance(cache, dict) else ():
+    for pdir, info in cache.items():
         if not PROFILE_DIR_RE.fullmatch(pdir) or not isinstance(info, dict) \
                 or not os.path.isdir(os.path.join(base, pdir)):
             continue
@@ -538,14 +548,13 @@ def read_doc_state(ctx):
 
 def cmd_profiles(ctx, a):
     profiles, safe = ctx.registry()
-    with open(ctx.local_state, encoding="utf-8") as f:
-        cache = json.load(f).get("profile", {}).get("info_cache", {})
+    cache = read_info_cache(ctx)
     base = os.path.dirname(ctx.local_state)
     rows = []
     for p in profiles:
         rows.append({"email": p["email"], "profile_dir": p["profile_dir"],
                      "folder_exists": os.path.isdir(os.path.join(base, p["profile_dir"])),
-                     "user_name_matches": cache.get(p["profile_dir"], {}).get("user_name") == p["email"]})
+                     "user_name_matches": (cache.get(p["profile_dir"]) or {}).get("user_name") == p["email"]})
     ok = all(r["folder_exists"] and r["user_name_matches"] for r in rows)
     out = {"ok": ok, "profiles": rows, "safe_to_close": len(safe)}
     if not ok:
