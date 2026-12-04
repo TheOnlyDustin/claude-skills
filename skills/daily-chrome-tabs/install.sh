@@ -38,24 +38,7 @@ chmod 700 "$DATA"
 cp "$SRC/helper/daily_tabs.py" "$DATA/helper/daily_tabs.py"
 HELPER="$DATA/helper/daily_tabs.py"
 
-if [ ! -f "$DATA/profiles.json" ]; then
-  # Draft a registry from every Chrome profile that is signed in to an account.
-  "$PY" -I - "$LOCAL_STATE" "$DATA/profiles.json" <<'PYEOF'
-import json, os, re, sys
-cache = json.load(open(sys.argv[1], encoding="utf-8")).get("profile", {}).get("info_cache", {})
-rows = [{"email": v.get("user_name"), "profile_dir": k} for k, v in sorted(cache.items())
-        if "@" in (v.get("user_name") or "") and re.fullmatch(r"Default|Profile \d+", k)]
-if not rows:
-    sys.exit("No signed-in Chrome profile found. Sign in to Chrome in each profile, then rerun.")
-fd = os.open(sys.argv[2], os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-with os.fdopen(fd, "w", encoding="utf-8") as f:
-    json.dump({"profiles": rows, "safe_to_close": []}, f, indent=2)
-print("Created %s with %d profile(s):" % (sys.argv[2], len(rows)))
-for r in rows:
-    print("  %-12s %s" % (r["profile_dir"], r["email"]))
-print("Remove any profile you don't want broken down at night.")
-PYEOF
-else
+if [ -f "$DATA/profiles.json" ]; then
   echo "Keeping your existing $DATA/profiles.json."
 fi
 
@@ -63,11 +46,16 @@ mkdir -p "$SKILLS"
 umask 022
 for s in daily-break-down daily-set-up; do
   rm -rf "${SKILLS:?}/$s"
-  mkdir -p "$SKILLS/$s"
-  sed "s|__HELPER__|$HELPER|g" "$SRC/$s/SKILL.md" > "$SKILLS/$s/SKILL.md"
+  (cd "$SRC/$s" && find . -name '*.md' -type f) | while IFS= read -r f; do
+    mkdir -p "$(dirname "$SKILLS/$s/$f")"
+    sed "s|__HELPER__|$HELPER|g" "$SRC/$s/$f" > "$SKILLS/$s/$f"
+  done
 done
 
-"$PY" -I "$HELPER" profiles >/dev/null || echo "warning: '$PY -I $HELPER profiles' reports a problem; check $DATA/profiles.json."
+if [ -f "$DATA/profiles.json" ]; then
+  "$PY" -I "$HELPER" profiles >/dev/null \
+    || echo "warning: '$PY -I $HELPER profiles' reports a problem; run /daily-set-up --setup to fix the profile list."
+fi
 
 cat <<MSG
 
@@ -75,7 +63,7 @@ Installed /daily-break-down and /daily-set-up in $SKILLS
 Helper and data: $DATA
 
 Next:
-  1. Review $DATA/profiles.json (one entry per Chrome profile to manage).
-  2. Start a new Claude Code session and type /daily-break-down at night, /daily-set-up in the morning.
+  1. Start a new Claude Code session and run /daily-set-up --setup to choose your Chrome profiles.
+  2. Type /daily-break-down at night and /daily-set-up in the morning.
   3. On the first run, approve macOS's prompt to let your terminal (or Claude) control Google Chrome.
 MSG

@@ -2,8 +2,9 @@
 
 Run only as:  /usr/bin/python3 -I ~/.daily-chrome-tabs/helper/daily_tabs.py <command> [options]
 
-Data lives in ~/.daily-chrome-tabs/: profiles.json, state/, docs/daily-links.md and
-docs/daily-links.backups/ (all mode 600). macOS + Google Chrome only.
+Data lives in ~/.daily-chrome-tabs/: profiles.json (+ profiles.json.bak), state/, docs/daily-links.md
+and docs/daily-links.backups/ (all mode 600). macOS + Google Chrome only. profiles.json is written by
+`setup-write` (the /daily-set-up --setup interview), which only takes signed-in Chrome profiles.
 
 Every command prints one JSON object. Exit codes: 0 success, 1 handled refusal
 (JSON "error"), 2 unexpected failure. Output never holds full URLs; a blocked,
@@ -53,6 +54,8 @@ STATES = ("empty", "capturing", "captured")
 LINE_RE = re.compile(r"^- L(\d+) (?:\((waiting for save|opened|dropped|left open)\) )?(\S+) \|(?: (.*))?$")
 URL_RE = re.compile(r"^https?://\S+$", re.IGNORECASE)
 PROFILE_DIR_RE = re.compile(r"^(Default|Profile \d+)$")
+EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+$")
+NO_REGISTRY = "no profiles.json yet; run /daily-set-up --setup"
 CTRL_RE = re.compile("[\x00-\x1f\x7f-\x9f  |]")
 URLISH_RE = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://\S+")
 
@@ -232,14 +235,23 @@ class Ctx:
         self.profiles_path = os.path.join(tool_dir, "profiles.json")
         self._lock_fd = None
         self._registry = None
+        self._safe_list = []
 
     # registry
     def registry(self):
         if self._registry is None:
-            with open(self.profiles_path, encoding="utf-8") as f:
-                data = json.load(f)
+            if not os.path.exists(self.profiles_path):
+                raise Refusal(NO_REGISTRY)
+            try:
+                with open(self.profiles_path, encoding="utf-8") as f:
+                    data = json.load(f)
+            except ValueError:
+                raise Refusal("profiles.json is not valid JSON; run /daily-set-up --setup")
+            if not isinstance(data, dict) or not isinstance(data.get("profiles", []), list):
+                raise Refusal("profiles.json has the wrong shape; run /daily-set-up --setup")
             profiles = []
             for p in data.get("profiles", []):
+                p = p if isinstance(p, dict) else {}
                 email, pdir = p.get("email"), p.get("profile_dir")
                 if not isinstance(email, str) or "@" not in email or not isinstance(pdir, str) \
                         or not PROFILE_DIR_RE.fullmatch(pdir):
@@ -252,6 +264,7 @@ class Ctx:
                                                   for s in safe):
                 raise Refusal("safe_to_close entries must be chrome-extension:// URLs")
             self._registry = (profiles, set(safe))
+            self._safe_list = list(safe)
         return self._registry
 
     def emails(self):
@@ -484,6 +497,43 @@ def find_url(snap, needle):
     return [(w["id"], t["id"]) for w in snap if w["mode"] == "normal" for t in w["tabs"] if needle in t["url"]]
 
 
+def folder_key(pdir):
+    return (0, 0) if pdir == "Default" else (1, int(pdir.split(" ")[1]))
+
+
+def chrome_profiles(ctx):
+    """Profile folders in Chrome's Local State that exist on disk, by folder: [{profile_dir, name, email}].
+
+    email is the signed-in account, or None. name is user-chosen text, trimmed and scrubbed."""
+    if not os.path.exists(ctx.local_state):
+        raise Refusal("Chrome's Local State not found; open Chrome once, then retry")
+    with open(ctx.local_state, encoding="utf-8") as f:
+        cache = json.load(f).get("profile", {}).get("info_cache", {})
+    base = os.path.dirname(ctx.local_state)
+    rows = []
+    for pdir, info in cache.items() if isinstance(cache, dict) else ():
+        if not PROFILE_DIR_RE.fullmatch(pdir) or not isinstance(info, dict) \
+                or not os.path.isdir(os.path.join(base, pdir)):
+            continue
+        user, name = info.get("user_name"), info.get("name")
+        rows.append({"profile_dir": pdir, "name": short(scrub(name if isinstance(name, str) else "")),
+                     "email": user if isinstance(user, str) and EMAIL_RE.fullmatch(user) else None})
+    return sorted(rows, key=lambda r: folder_key(r["profile_dir"]))
+
+
+def read_doc_state(ctx):
+    """Doc state for setup: "none" when missing, else the parsed state. Parses against the doc's own
+    section headers, so a doc left over from an older or broken registry can still be checked."""
+    if not os.path.exists(ctx.doc_path):
+        return "none"
+    with open(ctx.doc_path, encoding="utf-8") as f:
+        text = f.read()
+    heads = [line.rstrip()[3:] for line in text.split("\n") if line.startswith("## ")]
+    if len(set(heads)) != len(heads):
+        raise Refusal("doc repeats a profile section; fix it by hand or restore a backup")
+    return parse_doc(text, heads).state
+
+
 # --------------------------------------------------------------------------- commands
 
 def cmd_profiles(ctx, a):
@@ -501,6 +551,78 @@ def cmd_profiles(ctx, a):
     if not ok:
         out["error"] = "profiles.json does not match Chrome's Local State"
     return out
+
+
+def cmd_setup_scan(ctx, a):
+    chrome = chrome_profiles(ctx)
+    out = {"ok": True, "registry_exists": os.path.exists(ctx.profiles_path), "registry_count": None}
+    emails = []
+    if out["registry_exists"]:
+        try:
+            emails = ctx.emails()
+            out["registry_count"] = len(emails)
+        except Refusal as e:
+            out["registry_error"] = str(e)
+    try:
+        out["doc_state"] = read_doc_state(ctx)
+    except Refusal as e:
+        out["doc_state"], out["doc_error"] = None, str(e)
+    for r in chrome:
+        r["registered"] = r["email"] is not None and r["email"] in emails
+        r["order"] = emails.index(r["email"]) + 1 if r["registered"] else None
+    chrome.sort(key=lambda r: (r["order"] is None, r["order"] or 0, folder_key(r["profile_dir"])))
+    out["chrome_profiles"] = chrome
+    out["signed_in"] = sum(1 for r in chrome if r["email"])
+    out["not_signed_in"] = len(chrome) - out["signed_in"]
+    return out
+
+
+def cmd_setup_write(ctx, a):
+    emails = a.profile
+    if len(set(emails)) != len(emails):
+        raise Refusal("a profile is listed more than once")
+    found = {}
+    for r in chrome_profiles(ctx):
+        if r["email"]:
+            found.setdefault(r["email"], []).append(r["profile_dir"])
+    unknown = [e for e in emails if e not in found]
+    if unknown:
+        raise Refusal("not the signed-in account of any Chrome profile: %s" % ", ".join(short(e) for e in unknown))
+    shared = [e for e in emails if len(found[e]) > 1]
+    if shared:
+        raise Refusal("signed in to more than one Chrome profile: %s" % ", ".join(shared))
+    state = read_doc_state(ctx)
+    if state not in ("none", "empty"):
+        raise Refusal("links are still saved; run /daily-set-up first")
+    new = [{"email": e, "profile_dir": found[e][0]} for e in emails]
+
+    old_profiles, safe, exists = None, [], os.path.exists(ctx.profiles_path)
+    if exists:
+        try:
+            old_profiles = ctx.registry()[0]
+            safe = ctx._safe_list
+        except Refusal:
+            pass
+    if old_profiles == new:
+        return {"ok": True, "profiles": new, "backup": None, "doc_reset": False, "map_reset": False,
+                "unchanged": True}
+
+    ensure_dir(ctx.tool_dir)
+    backup = None
+    if exists:
+        backup = ctx.profiles_path + ".bak"
+        with open(ctx.profiles_path, encoding="utf-8", errors="replace") as f:
+            atomic_write(backup, f.read())
+    atomic_write(ctx.profiles_path, json.dumps({"profiles": new, "safe_to_close": safe}, indent=2) + "\n")
+    ctx._registry = None
+    doc_reset = state == "empty"
+    if doc_reset:
+        ctx.save_doc(Doc(emails))
+    map_reset = os.path.exists(ctx.run_path)
+    if map_reset:
+        os.unlink(ctx.run_path)
+    return {"ok": True, "profiles": new, "backup": backup, "doc_reset": doc_reset, "map_reset": map_reset,
+            "unchanged": False}
 
 
 def cmd_doc_init(ctx, a):
@@ -1022,8 +1144,10 @@ class RefusalWith(Refusal):
 
 # --------------------------------------------------------------------------- CLI
 
-MUTATING = {"doc-init", "doc-begin", "map", "label", "capture", "resolve", "doc-finish", "open", "tidy", "doc-clear"}
-COMMANDS = {"profiles": cmd_profiles, "doc-init": cmd_doc_init, "doc-begin": cmd_doc_begin, "map": cmd_map,
+MUTATING = {"setup-write", "doc-init", "doc-begin", "map", "label", "capture", "resolve", "doc-finish", "open",
+            "tidy", "doc-clear"}
+COMMANDS = {"profiles": cmd_profiles, "setup-scan": cmd_setup_scan, "setup-write": cmd_setup_write,
+            "doc-init": cmd_doc_init, "doc-begin": cmd_doc_begin, "map": cmd_map,
             "label": cmd_label, "capture": cmd_capture, "resolve": cmd_resolve, "doc-finish": cmd_doc_finish,
             "doc-status": cmd_doc_status, "open": cmd_open, "tidy": cmd_tidy, "doc-clear": cmd_doc_clear,
             "windows": cmd_windows}
@@ -1042,6 +1166,9 @@ def build_parser():
     p = Parser(prog="daily_tabs.py", description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True, parser_class=Parser)
     sub.add_parser("profiles", help="check profiles.json against Chrome's Local State")
+    sub.add_parser("setup-scan", help="list Chrome's profiles and the current registry (no URLs)")
+    sub.add_parser("setup-write", help="write profiles.json in the given order").add_argument(
+        "--profile", nargs="+", required=True, metavar="EMAIL")
     sub.add_parser("doc-init", help="create the empty link doc")
     sub.add_parser("doc-begin", help="start or resume capturing").add_argument("--append", action="store_true")
     sub.add_parser("map", help="identify every window's profile and the home tabs")
