@@ -7,6 +7,8 @@ Chrome profiles (personal, business, client…):
   grouped by profile, then closes them. Each profile ends with one window showing one Google home tab.
 - **`/daily-set-up`** (morning): reopens every saved link in its own profile's window, checks that each one actually
   opened, then empties the doc and keeps a dated backup.
+- **`/daily-set-up --setup`**: a short interview that chooses which Chrome profiles to manage and in what order.
+  It runs by itself the first time you use `/daily-set-up`.
 
 They share one helper script and one links doc, so they are packaged and installed together. Neither works without
 the other.
@@ -40,19 +42,38 @@ The installer:
 
 1. checks macOS, Google Chrome and `/usr/bin/python3`, and runs the helper's unit tests;
 2. copies the helper to `~/.daily-chrome-tabs/helper/`;
-3. on first install, writes `~/.daily-chrome-tabs/profiles.json` listing every signed-in Chrome profile
-   (folder and email). **Edit it** to keep only the profiles you want broken down at night;
+3. keeps an existing `~/.daily-chrome-tabs/profiles.json`; otherwise your first `/daily-set-up --setup` creates it;
 4. installs both skills into `~/.claude/skills/` (or `$CLAUDE_SKILLS_DIR`) with the helper's path filled in.
 
-Then start a new Claude Code session. On the first run, approve macOS's prompt to let your terminal (or Claude)
+Then start a new Claude Code session and run `/daily-set-up --setup` to choose your profiles (see
+[Setup](#setup)). On the first break-down, approve macOS's prompt to let your terminal (or Claude)
 control Google Chrome. If you denied it, enable it in System Settings → Privacy & Security → Automation.
 
-To update, pull and run `./install.sh` again; your `profiles.json` and saved links are kept.
+To update, pull and run `./install.sh` again; your `profiles.json` and saved links are kept. If you installed an
+earlier version, your existing `profiles.json` keeps working; run `/daily-set-up --setup` any time to change it.
 To remove, run `./install.sh --uninstall`. That removes both skills and the helper, but not your saved links.
 
 The skills only run when you type them (`disable-model-invocation`). Claude never starts a break-down on its own.
 
 **Never turn on Chrome's "Allow JavaScript from Apple Events".** The tool doesn't need it.
+
+## Setup
+
+`/daily-set-up --setup` writes `profiles.json` for you. It reads Chrome's profile list (Local State) and shows every
+profile with its name, its signed-in email and whether it is managed now. Then it asks:
+
+1. **How many** profiles to manage. If you name more than Chrome has signed in, it says so: sign the missing profile
+   in and rerun, or continue with the signed-in ones.
+2. **Which** ones (skipped when you manage all signed-in profiles).
+3. **In what order**. Break-down and set-up process profiles in this order.
+4. **Confirm**, then it saves.
+
+Only signed-in profiles can be managed, because each profile is identified by its account email. Setup refuses to
+change the list while a break-down's links are still saved (run `/daily-set-up` first), because the doc is grouped by
+profile. The previous file is kept as `profiles.json.bak`. Setup never opens, closes or reads Chrome tabs.
+
+Plain `/daily-set-up` runs setup first when there is no `profiles.json`, and offers it when the file no longer
+matches Chrome (for example after you delete or sign out of a profile).
 
 ## Recommended Chrome settings
 
@@ -71,6 +92,8 @@ so a Chrome restart (or a reboot) between break-down and set-up loses nothing.
 
 - A stdlib-only Python helper (`daily_tabs.py`) does all the Chrome and doc work. The skills only call it and relay
   its counts and questions. Page titles and URLs never pass through commands the agent writes.
+- Setup uses two helper commands: `setup-scan` (Chrome's profiles, the current list and the doc's state; no URLs) and
+  `setup-write --profile <email> ...` (takes the folder for each email from Local State and writes the file).
 - `map` finds which profile owns each window by opening a `google.com/?dailytabs_beacon=…` tab for each profile and
   checking where it lands. That tab becomes the profile's home tab; beacon URLs are never saved.
 - Every tab gets its own line in the doc, with an ID, **before** it is closed. The URL is re-read just before the
@@ -87,6 +110,7 @@ Everything lives in `~/.daily-chrome-tabs/` (folders mode 700, files mode 600):
 | Path | What |
 |---|---|
 | `profiles.json` | The profiles to manage, plus optional `safe_to_close` extension pages |
+| `profiles.json.bak` | The previous `profiles.json`, kept by the last setup that changed it |
 | `docs/daily-links.md` | The living links doc |
 | `docs/daily-links.backups/` | Dated copies of the last 7 cleared docs |
 | `state/run.json`, `state/.lock` | Run state and the lock that stops two runs at once |
@@ -104,7 +128,9 @@ Everything lives in `~/.daily-chrome-tabs/` (folders mode 700, files mode 600):
 }
 ```
 
-`profile_dir` is the folder name under `~/Library/Application Support/Google/Chrome/`. The order is the order
+Setup writes this file; rerun `/daily-set-up --setup` to change the profiles or their order. You can still edit
+`safe_to_close` by hand (setup keeps it). `profile_dir` is the folder name under
+`~/Library/Application Support/Google/Chrome/`. The order is the order
 profiles are processed. Check it with `/usr/bin/python3 -I ~/.daily-chrome-tabs/helper/daily_tabs.py profiles`.
 
 `safe_to_close` lists `chrome-extension://…` pages to close without saving, such as a tab-manager extension's

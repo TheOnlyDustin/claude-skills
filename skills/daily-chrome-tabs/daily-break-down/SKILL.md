@@ -43,10 +43,10 @@ The helper does all the Chrome and doc work. You only call it and relay its coun
 
 1. Tell the user: "Please don't use Chrome until I say the break-down is done. If Chrome shows a **Leave site?**
    dialog at any point, click **Cancel**."
-2. Run `profiles`. If `ok` is false, stop and show each profile's `folder_exists` and `user_name_matches`.
+2. Run `profiles`. If it refuses or `ok` is false, stop, show the `error` and, when present, each profile's
+   `folder_exists` and `user_name_matches`, and tell the user to run `/daily-set-up --setup`.
    The order of `profiles` is the registry order used below.
-   If the helper is missing or `~/.daily-chrome-tabs/profiles.json` does not exist, stop and tell the user to run the
-   bundle's `install.sh` and review `profiles.json`.
+   If the helper itself is missing, stop and tell the user to run the bundle's `install.sh`.
 3. Run `doc-begin`.
    - `resumed: true`: say that last night's unfinished break-down is resuming.
    - Refusal `no doc yet; run doc-init`: run `doc-init`, then `doc-begin` again.

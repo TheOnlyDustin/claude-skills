@@ -955,6 +955,172 @@ class ProfilesTests(Base):
         self.assertIn("chrome-extension", self.cli("profiles", code=1)["error"])
 
 
+
+class SetupTests(Base):
+    D = "d@x.com"
+
+    def setUp(self):
+        super().setUp()
+        chrome_dir = os.path.dirname(self.local_state)
+        for d in ("Profile 2", "Profile 7", "Guest Profile"):
+            os.makedirs(os.path.join(chrome_dir, d))
+        cache = {d: {"user_name": e, "name": "Name " + d} for e, d in DIRS.items()}
+        cache["Profile 2"] = {"user_name": self.D, "name": "Work https://evil.com/x"}
+        cache["Profile 7"] = {"user_name": "", "name": "Kids"}
+        cache["Guest Profile"] = {"user_name": "g@x.com", "name": "Guest"}
+        cache["Profile 9"] = {"user_name": "gone@x.com", "name": "Deleted"}   # no folder on disk
+        self.write_local_state(cache)
+
+    @property
+    def profiles_path(self):
+        return os.path.join(self.tool, "profiles.json")
+
+    def registry_file(self):
+        with open(self.profiles_path) as f:
+            return json.load(f)
+
+    # scan
+    def test_scan_lists_existing_folders_registered_first(self):
+        out = self.cli("setup-scan")
+        rows = out["chrome_profiles"]
+        self.assertEqual([r["profile_dir"] for r in rows], ["Default", "Profile 4", "Profile 10", "Profile 2",
+                                                             "Profile 7"])
+        self.assertEqual([r["order"] for r in rows], [1, 2, 3, None, None])
+        self.assertEqual([r["registered"] for r in rows], [True, True, True, False, False])
+        self.assertEqual(rows[4]["email"], None)
+        self.assertEqual((out["signed_in"], out["not_signed_in"]), (4, 1))
+        self.assertEqual((out["registry_exists"], out["registry_count"], out["doc_state"]), (True, 3, "none"))
+        self.assertNotIn("evil.com", json.dumps(out))
+
+    def test_scan_sorts_unregistered_folders_numerically(self):
+        os.unlink(self.profiles_path)
+        out = self.cli("setup-scan")
+        self.assertEqual([r["profile_dir"] for r in out["chrome_profiles"]],
+                         ["Default", "Profile 2", "Profile 4", "Profile 7", "Profile 10"])
+        self.assertEqual((out["registry_exists"], out["registry_count"]), (False, None))
+        self.assertNotIn("registry_error", out)
+
+    def test_scan_reports_broken_registry_and_doc(self):
+        with open(self.profiles_path, "w") as f:
+            f.write("{not json")
+        with open(self.doc_path, "w") as f:
+            f.write("garbage\n")
+        out = self.cli("setup-scan")
+        self.assertIn("not valid JSON", out["registry_error"])
+        self.assertIsNone(out["doc_state"])
+        self.assertIn("doc_error", out)
+        self.assertFalse(any(r["registered"] for r in out["chrome_profiles"]))
+
+    def test_scan_reports_doc_state(self):
+        self.cli("doc-init")
+        self.assertEqual(self.cli("setup-scan")["doc_state"], "empty")
+        self.cli("doc-begin")
+        self.assertEqual(self.cli("setup-scan")["doc_state"], "capturing")
+
+    def test_missing_registry_refusal_names_setup(self):
+        os.unlink(self.profiles_path)
+        self.assertIn("/daily-set-up --setup", self.cli("profiles", code=1)["error"])
+
+    # write
+    def test_write_happy_path(self):
+        out = self.cli("setup-write", "--profile", self.D, A)
+        self.assertFalse(out["unchanged"])
+        self.assertEqual(out["profiles"], [{"email": self.D, "profile_dir": "Profile 2"},
+                                           {"email": A, "profile_dir": "Default"}])
+        data = self.registry_file()
+        self.assertEqual(data["profiles"], out["profiles"])
+        self.assertEqual(data["safe_to_close"], [EXT_SAFE])
+        self.assertEqual(stat.S_IMODE(os.stat(self.profiles_path).st_mode), 0o600)
+        self.assertEqual(out["backup"], self.profiles_path + ".bak")
+        self.assertEqual(stat.S_IMODE(os.stat(out["backup"]).st_mode), 0o600)
+        with open(out["backup"]) as f:
+            self.assertEqual([p["email"] for p in json.load(f)["profiles"]], [A, B, C])
+        self.assertEqual((out["doc_reset"], out["map_reset"]), (False, False))
+        self.assertFalse(os.path.exists(self.doc_path))
+        self.assertTrue(self.cli("profiles")["ok"])
+        self.assertEqual([r["order"] for r in self.cli("setup-scan")["chrome_profiles"][:2]], [1, 2])
+
+    def test_write_without_old_registry_has_no_backup(self):
+        os.unlink(self.profiles_path)
+        out = self.cli("setup-write", "--profile", B)
+        self.assertIsNone(out["backup"])
+        self.assertEqual(self.registry_file(), {"profiles": [{"email": B, "profile_dir": "Profile 4"}],
+                                                "safe_to_close": []})
+
+    def test_write_repairs_broken_registry(self):
+        with open(self.profiles_path, "w") as f:
+            f.write("{not json")
+        out = self.cli("setup-write", "--profile", A)
+        with open(out["backup"]) as f:
+            self.assertEqual(f.read(), "{not json")
+        self.assertEqual(self.registry_file()["safe_to_close"], [])
+
+    def test_write_unchanged_is_a_no_op(self):
+        before = os.stat(self.profiles_path).st_mtime_ns
+        out = self.cli("setup-write", "--profile", A, B, C)
+        self.assertTrue(out["unchanged"])
+        self.assertIsNone(out["backup"])
+        self.assertEqual(os.stat(self.profiles_path).st_mtime_ns, before)
+        self.assertFalse(os.path.exists(self.profiles_path + ".bak"))
+
+    def test_write_reorder_is_a_change(self):
+        out = self.cli("setup-write", "--profile", C, B, A)
+        self.assertFalse(out["unchanged"])
+        self.assertEqual([p["email"] for p in self.registry_file()["profiles"]], [C, B, A])
+
+    def test_write_refusals(self):
+        for argv, why in ((["nobody@x.com"], "not the signed-in"),
+                          (["gone@x.com"], "not the signed-in"),        # folder missing on disk
+                          (["g@x.com"], "not the signed-in"),           # not a Default/Profile N folder
+                          ([A, B, A], "more than once")):
+            self.assertIn(why, self.cli("setup-write", "--profile", *argv, code=1)["error"])
+        self.assertIn("usage", self.cli("setup-write", "--profile", code=1)["error"])
+        self.assertIn("usage", self.cli("setup-write", code=1)["error"])
+        self.assertEqual([p["email"] for p in self.registry_file()["profiles"]], [A, B, C])
+        self.assertFalse(os.path.exists(self.profiles_path + ".bak"))
+
+    def test_write_refuses_email_signed_in_twice(self):
+        cache = {d: {"user_name": e} for e, d in DIRS.items()}
+        cache["Profile 2"] = {"user_name": A}
+        self.write_local_state(cache)
+        self.assertIn("more than one Chrome profile", self.cli("setup-write", "--profile", A, code=1)["error"])
+
+    def test_write_refused_while_links_are_saved(self):
+        self.cli("doc-init")
+        for state in ("capturing", "captured"):
+            d = dt.Doc([A, B, C])
+            d.state = state
+            d.add(A, "https://example.com/a", "A")
+            self.write_doc(d)
+            out = self.cli("setup-write", "--profile", self.D, code=1)
+            self.assertIn("run /daily-set-up first", out["error"])
+        self.assertEqual([p["email"] for p in self.registry_file()["profiles"]], [A, B, C])
+
+    def test_write_refused_when_doc_does_not_parse(self):
+        with open(self.doc_path, "w") as f:
+            f.write("garbage\n")
+        self.assertIn("doc", self.cli("setup-write", "--profile", A, code=1)["error"])
+
+    def test_write_resets_empty_doc_and_run_map(self):
+        self.cli("doc-init")
+        os.makedirs(os.path.join(self.tool, "state"), exist_ok=True)
+        dt.atomic_write(os.path.join(self.tool, "state", "run.json"), json.dumps({"windows": {"1": A}}))
+        out = self.cli("setup-write", "--profile", B, self.D)
+        self.assertEqual((out["doc_reset"], out["map_reset"]), (True, True))
+        self.assertFalse(os.path.exists(os.path.join(self.tool, "state", "run.json")))
+        doc = dt.parse_doc(self.doc_text(), [B, self.D])
+        self.assertEqual((doc.state, list(doc.sections)), ("empty", [B, self.D]))
+        self.assertEqual(self.cli("doc-status")["ok"], True)
+
+    def test_write_refused_while_another_run_holds_the_lock(self):
+        os.makedirs(os.path.join(self.tool, "state"), exist_ok=True)
+        fd = os.open(os.path.join(self.tool, "state", ".lock"), os.O_RDWR | os.O_CREAT, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.assertIn("run in progress", self.cli("setup-write", "--profile", A, code=1)["error"])
+        finally:
+            os.close(fd)
+
 class LauncherTests(unittest.TestCase):
     def test_real_launcher_refuses_bad_input_before_spawning(self):
         for pdir, urls in (("Default", ["file:///etc/passwd"]), ("Default", ["--no-sandbox"]),

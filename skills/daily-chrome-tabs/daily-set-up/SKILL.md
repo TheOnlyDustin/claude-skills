@@ -1,6 +1,7 @@
 ---
 name: daily-set-up
-description: Morning Chrome set-up (macOS + Google Chrome only). Reopens every link /daily-break-down saved, each in its own Chrome profile's window, checks every one opened, then backs up and empties the links doc.
+description: Morning Chrome set-up (macOS + Google Chrome only). Reopens every link /daily-break-down saved, each in its own Chrome profile's window, checks every one opened, then backs up and empties the links doc. /daily-set-up --setup interviews you to choose which Chrome profiles to manage; the first run does this automatically.
+argument-hint: "[--setup]"
 disable-model-invocation: true
 allowed-tools: Bash(/usr/bin/python3 -I __HELPER__:*), AskUserQuestion
 ---
@@ -40,14 +41,29 @@ The helper does all the Chrome and doc work. You only call it and relay its coun
 - Never quit Chrome, and never open or close tabs any other way than through the helper.
 - Never print full URLs. Show only the trimmed titles and hosts the helper returns.
 - If the run is interrupted, the user reruns `/daily-set-up`. Links already marked opened are not opened again.
+- During setup, follow the interview's own rules. It changes `profiles.json` only through `setup-write`.
+
+## 0. Setup
+
+Setup chooses which Chrome profiles are managed and writes `~/.daily-chrome-tabs/profiles.json`. Run it by following
+[references/setup-interview.md](references/setup-interview.md) when:
+
+- `$ARGUMENTS` contains `--setup`. Run setup first, before Preflight. Afterwards ask with AskUserQuestion:
+  - **Done for now (Recommended)**: stop here.
+  - **Reopen saved links now**: continue with Preflight.
+- Preflight step 2 finds no `profiles.json`, or the user picks **Run setup now** there.
 
 ## 1. Preflight
 
 1. Tell the user: "Please don't use Chrome until I say the set-up is done."
-2. Run `profiles`. If `ok` is false, stop and show each profile's `folder_exists` and `user_name_matches`.
-   The order of `profiles` is the registry order used below.
-   If the helper is missing or `~/.daily-chrome-tabs/profiles.json` does not exist, stop and tell the user to run the
-   bundle's `install.sh` and review `profiles.json`.
+2. Run `profiles`. The order of `profiles` is the registry order used below.
+   - Refusal `no profiles.json yet; run /daily-set-up --setup`: say "No profile list yet, running setup first", run
+     setup (section 0), then continue with step 3.
+   - Any other refusal, or `ok: false`: show the `error` and, when present, each profile's `folder_exists` and
+     `user_name_matches`. Then ask with AskUserQuestion:
+     - **Run setup now (Recommended)**: run setup (section 0), then run `profiles` again and continue.
+     - **Stop**: stop here.
+   - If the helper itself is missing, stop and tell the user to run the bundle's `install.sh`.
 3. Run `doc-status`.
    - Refusal `no doc yet; run doc-init`, or `state: empty`: say "Nothing to open." and stop.
    - Any other refusal (for example a doc that does not parse): stop and show the `error`. Do not try to fix the doc.
