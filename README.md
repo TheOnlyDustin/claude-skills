@@ -14,6 +14,7 @@ More skills will be added over time. Watch or star the repo to see new ones.
 
 | Skill | What it does | Needs |
 |---|---|---|
+| [daily-chrome-tabs](skills/daily-chrome-tabs/) (`/daily-break-down` + `/daily-set-up`) | A pair of skills, installed together. At night, saves every open tab across your Chrome profiles to a private links doc and closes them, leaving one Google tab per profile. In the morning, reopens every link in its own profile, checks each one opened, then clears the doc and keeps a dated backup. Never force-closes a page with unsaved changes. | **macOS only** (not Windows or Linux), Google Chrome, Claude Code, `/usr/bin/python3` 3.9+ |
 | [good-morning](skills/good-morning/) | Starts your day in a repo: pulls it, then reads your email, calendars, task app, Slack, CRMs and every other channel you set up, read-only, and briefs you on what is due, overdue and waiting on you, with project status and a plan of attack. `--setup` interviews you to write the config. | Claude Code; optional connectors (Gmail, Calendar, Trello, Slack…), `gh`, [Claude in Chrome](https://claude.com/chrome) for apps with no connector |
 | [pimp-my-plan](skills/pimp-my-plan/) | Reviews an implementation plan phase by phase and writes down exactly which skill, subagent, MCP tool, or CLI to use at each step, so the agent that builds it never has to guess. | Claude Code, [AgentKit](https://agentkit.best) (`ak` CLI, `ak-plan`, `ak-cook`) |
 | [zoom-gather-analytics](skills/zoom-gather-analytics/) | On a Zoom call where a client has granted Remote Control, drives the client's own browser to export their analytics (CRM, LinkedIn, Facebook, Instagram, TikTok, Google Business Profile, Search Console, GA4, newsletter) and delivers each file to your upload form, or by email from the client's own email to your address. | [Claude in Chrome](https://claude.com/chrome), Zoom web client, an upload form or an email address of your own |
@@ -43,6 +44,19 @@ you want briefed. Its first run creates a git-ignored `morning-ritual.md` in tha
 each repo has its own setup. If you have a Claude Code command with the same name in
 `~/.claude/commands/`, remove or move it after installing so the two don't collide.
 
+`daily-chrome-tabs` is a bundle of two skills that share one helper script, so don't copy
+its folder by hand. Run its installer, which checks your Mac, installs both skills and the
+helper, and drafts your profile list:
+
+```bash
+cd claude-skills/skills/daily-chrome-tabs && ./install.sh
+```
+
+It is also published as `daily-chrome-tabs.zip` on the
+[Releases](https://github.com/TheOnlyDustin/claude-skills/releases) page: unzip it and run
+`./install.sh`. It works only in Claude Code on macOS with Google Chrome, not on claude.ai,
+Windows or Linux. See [its README](skills/daily-chrome-tabs/).
+
 ### claude.ai (and the Claude in Chrome extension)
 
 Zip the skill folder, so the zip holds the folder itself rather than only its contents:
@@ -52,7 +66,8 @@ cd claude-skills/skills && zip -r zoom-gather-analytics.zip zoom-gather-analytic
 ```
 
 Then upload it in **Settings → Capabilities → Skills**. Skills uploaded to your account
-also sync to Claude Code on the computers you sign in from.
+also sync to Claude Code on the computers you sign in from. (Not for `daily-chrome-tabs`:
+it must be installed with its `install.sh` on the Mac that runs Chrome.)
 
 ## Customizing
 
