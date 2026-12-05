@@ -15,6 +15,7 @@ More skills will be added over time. Watch or star the repo to see new ones.
 | Skill | What it does | Needs |
 |---|---|---|
 | [daily-chrome-tabs](skills/daily-chrome-tabs/) (`/daily-break-down` + `/daily-set-up`) | A pair of skills, installed together. At night, saves every open tab across your Chrome profiles to a private links doc and closes them, leaving one Google tab per profile. In the morning, reopens every link in its own profile, checks each one opened, then clears the doc and keeps a dated backup. Never force-closes a page with unsaved changes. `/daily-set-up --setup` asks which Chrome profiles to manage. | **macOS only** (not Windows or Linux), Google Chrome, Claude Code, `/usr/bin/python3` 3.9+ |
+| [get-er-done](skills/get-er-done/) | Runs a finished plan end to end with Claude as the manager. It first checks the plan for decisions, logins and manual steps and asks you about them as multiple choice in one sitting. Then it delegates every phase to subagents, side by side in worktrees or back to back, answers their questions, and calls you back only for steps that need you in person. | Claude Code with subagents, a plan folder ([AgentKit](https://agentkit.best) `ak-plan` format); optional Claude mobile app for push notifications |
 | [good-morning](skills/good-morning/) | Starts your day in a repo: pulls it, then reads your email, calendars, task app, Slack, CRMs and every other channel you set up, read-only, and briefs you on what is due, overdue and waiting on you, with project status and a plan of attack. `--setup` interviews you to write the config. | Claude Code; optional connectors (Gmail, Calendar, Trello, Slack…), `gh`, [Claude in Chrome](https://claude.com/chrome) for apps with no connector |
 | [pimp-my-plan](skills/pimp-my-plan/) | Reviews an implementation plan phase by phase and writes down exactly which skill, subagent, MCP tool, or CLI to use at each step, so the agent that builds it never has to guess. | Claude Code, [AgentKit](https://agentkit.best) (`ak` CLI, `ak-plan`, `ak-cook`) |
 | [zoom-gather-analytics](skills/zoom-gather-analytics/) | On a Zoom call where a client has granted Remote Control, drives the client's own browser to export their analytics (CRM, LinkedIn, Facebook, Instagram, TikTok, Google Business Profile, Search Console, GA4, newsletter) and delivers each file to your upload form, or by email from the client's own email to your address. | [Claude in Chrome](https://claude.com/chrome), Zoom web client, an upload form or an email address of your own |
@@ -39,7 +40,13 @@ cp -R claude-skills/skills/pimp-my-plan your-project/.claude/skills/   # one pro
 Start a new Claude Code session, then run `/pimp-my-plan`. Claude also picks a skill
 on its own when your request matches the skill's description.
 
-`good-morning` is the exception: it only runs when you type `/good-morning`, inside the repo
+`get-er-done` only runs when you type `/get-er-done`, because a run can launch many
+subagents. Its `SKILL.md` names the model the main agent runs on; change that line if you
+don't have access to it (see [its README](skills/get-er-done/)). It is also published as
+`get-er-done.zip` on the [Releases](https://github.com/TheOnlyDustin/claude-skills/releases)
+page: unzip it into your skills directory.
+
+`good-morning` also only runs when you type `/good-morning`, inside the repo
 you want briefed. Its first run creates a git-ignored `morning-ritual.md` in that repo, so
 each repo has its own setup. If you have a Claude Code command with the same name in
 `~/.claude/commands/`, remove or move it after installing so the two don't collide.
@@ -72,7 +79,8 @@ folder again.
 
 Then upload it in **Settings → Capabilities → Skills**. Skills uploaded to your account
 also sync to Claude Code on the computers you sign in from. (Not for `daily-chrome-tabs`:
-it must be installed with its `install.sh` on the Mac that runs Chrome.)
+it must be installed with its `install.sh` on the Mac that runs Chrome. Not for
+`get-er-done` either: it needs Claude Code's subagents.)
 
 ## Customizing
 
