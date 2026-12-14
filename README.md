@@ -18,6 +18,7 @@ More skills will be added over time. Watch or star the repo to see new ones.
 | [get-er-done](skills/get-er-done/) | Runs a finished plan end to end with Claude as the manager. It first checks the plan for decisions, logins and manual steps and asks you about them as multiple choice in one sitting. Then it delegates every phase to subagents, side by side in worktrees or back to back, answers their questions, and calls you back only for steps that need you in person. | Claude Code with subagents, a plan folder ([AgentKit](https://agentkit.best) `ak-plan` format); optional Claude mobile app for push notifications |
 | [good-morning](skills/good-morning/) | Starts your day in a repo: pulls it, then reads your email, calendars, task app, Slack, CRMs and every other channel you set up, read-only, and briefs you on what is due, overdue and waiting on you, with project status and a plan of attack. `--setup` interviews you to write the config. | Claude Code; optional connectors (Gmail, Calendar, Trello, Slack…), `gh`, [Claude in Chrome](https://claude.com/chrome) for apps with no connector |
 | [pimp-my-plan](skills/pimp-my-plan/) | Reviews an implementation plan phase by phase and writes down exactly which skill, subagent, MCP tool, or CLI to use at each step, so the agent that builds it never has to guess. | Claude Code, [AgentKit](https://agentkit.best) (`ak` CLI, `ak-plan`, `ak-cook`) |
+| [wrap-it-up](skills/wrap-it-up/) | Ends a work session cleanly. Syncs your Trello or Task Manager board and Google Calendar with what was really done: it moves future blocks for finished work back to today, deletes obsolete ones and schedules open tasks. It also updates the plan and docs, records bugs and ideas it noticed, writes a handoff whose first step is to confirm those findings with you, sweeps staged files for secrets, then commits, pushes and reports. `/wrap-it-up --setup` confirms which board, calendar, plan and repos to use. | Claude Code, git; optional Trello, Task Manager and Google Calendar connectors, `gitleaks` |
 | [zoom-gather-analytics](skills/zoom-gather-analytics/) | On a Zoom call where a client has granted Remote Control, drives the client's own browser to export their analytics (CRM, LinkedIn, Facebook, Instagram, TikTok, Google Business Profile, Search Console, GA4, newsletter) and delivers each file to your upload form, or by email from the client's own email to your address. | [Claude in Chrome](https://claude.com/chrome), Zoom web client, an upload form or an email address of your own |
 
 Each skill's folder has its own README with the full details: purpose, how it works,
@@ -50,6 +51,12 @@ page: unzip it into your skills directory.
 you want briefed. Its first run creates a git-ignored `morning-ritual.md` in that repo, so
 each repo has its own setup. If you have a Claude Code command with the same name in
 `~/.claude/commands/`, remove or move it after installing so the two don't collide.
+
+`wrap-it-up` commits, pushes and edits your board and calendar, so run
+`/wrap-it-up --setup` once in each project first. Setup saves which board, calendar, plan
+and repos to use in `~/.config/wrap-it-up/config.json`, outside your repos. Until a project
+is set up, a wrap stops and offers setup instead of guessing. See
+[its README](skills/wrap-it-up/).
 
 `daily-chrome-tabs` is a bundle of two skills that share one helper script, so don't copy
 its folder by hand. Run its installer, which checks your Mac, installs both skills and the
